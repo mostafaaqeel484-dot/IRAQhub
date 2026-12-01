@@ -214,7 +214,8 @@ int decode(JNIEnv* env,jobject self,Session* session,const char* url,
     const int64_t pts90=av_rescale_q(frame->best_effort_timestamp,
       stream->time_base,AVRational{1,90000});
     int64_t lateUs=0;
-    render=ep3Clock.paceVideo(stream,pts90,session->stopped,&lateUs);
+    render=ep3Clock.paceVideo(stream,pts90,session->stopped,&lateUs,
+      frame->pict_type==AV_PICTURE_TYPE_I);
     // Drop the OUTPUT of a very late picture, never the compressed input
     // or codec reference frame. Live soccer must not drift seconds behind.
     if(lateUs>350000&&session->displayed.load(std::memory_order_relaxed)>0){
