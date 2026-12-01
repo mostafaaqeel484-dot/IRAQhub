@@ -8,7 +8,7 @@ package com.smarthub.plus;
  */
 final class Rx7Compat422Policy {
  static final String ENABLED="rx7_direct422_enabled";
- static final String DEFAULT_OUTPUT="420_450";
+ static final String DEFAULT_OUTPUT="fast_450"; // faster one-pass swscale RGBA output
  private Rx7Compat422Policy(){}
  static boolean direct(boolean compiled,boolean enabled,boolean safeMode){
   return compiled&&enabled&&!safeMode;
