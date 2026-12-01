@@ -56,8 +56,8 @@ public final class Software422CenterActivity extends HubActivity {
     ()->startActivity(new Intent(this,Unified422SettingsActivity.class)));
   action(expert,tx("فحص الجهاز والديكودر","Device/decoder diagnostics"),
     ()->startActivity(new Intent(this,CompatibilityActivity.class)));
-  note(expert,tx("الفيديو الأصلي يُفك كاملاً بالمعالج، ثم يتحول إلى 4:2:0 قبل العرض. ليس ترميز H.264 من جديد، ولا يثبت دعم MediaCodec لعمق 4:2:2.",
-    "The full source is software-decoded then converted to 4:2:0 before display. No new H.264 encoding or proven 4:2:2 hardware support."));
+  note(expert,tx("Turbo: فك 4:2:2 كاملاً برمجياً، ثم تحجيم مباشر إلى RGBA بخطوة واحدة. وضع 420×450 التقليدي يحوّل أولاً إلى YUV420P. كلاهما لا يعيد ترميز H.264.",
+    "Turbo: full-source 4:2:2 software decode followed by one direct RGBA scale pass. Strict 420_450 keeps two conversion passes. Neither is an H.264 re-encode."));
   EditText url=field(expert,tx("رابط بث مرخص لاختبار MPV/VLC","Authorised stream URL for MPV/VLC tests"),"");
   url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
   action(expert,tx("اختبار رابط بث","Test network stream"),()->{
