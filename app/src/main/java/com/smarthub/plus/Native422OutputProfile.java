@@ -11,7 +11,8 @@ package com.smarthub.plus;
 final class Native422OutputProfile {
  static final String AUTO="auto_720";
  static final String GPU_FAST="gpu_native";
- static final String COMPAT_450="420_450"; // 800×450, 8-bit 4:2:0 after software decode
+ static final String COMPAT_450="420_450"; // double swscale, for strict 4:2:0 output
+ static final String FAST_450="fast_450"; // direct 4:2:2 -> RGBA: one swscale pass
  private static final int[] HEIGHTS={1080,720,560,360,240};
  static final class Target {
   final int width,height;
@@ -26,12 +27,13 @@ final class Native422OutputProfile {
  }
  private Native422OutputProfile(){}
  static String[] modes(){
-  String[] values=new String[13];
+  String[] values=new String[14];
   values[0]=AUTO;
   int n=1;
   for(int height:HEIGHTS)values[n++]="422_"+height;
   for(int height:HEIGHTS)values[n++]="420_"+height;
   values[n++]=COMPAT_450;
+  values[n++]=FAST_450;
   values[n]=GPU_FAST;
   return values;
  }
@@ -42,6 +44,7 @@ final class Native422OutputProfile {
  static Target target(String selected){
   String mode=normalize(selected);
   if(GPU_FAST.equals(mode))return new Target(mode,0,0,false,true);
+  if(FAST_450.equals(mode))return new Target(mode,800,450,false,false);
   if(AUTO.equals(mode))mode="420_720";
   boolean convert420=mode.startsWith("420_");
   int height=Integer.parseInt(mode.substring(4));
