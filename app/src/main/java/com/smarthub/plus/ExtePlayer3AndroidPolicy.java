@@ -8,7 +8,7 @@ package com.smarthub.plus;
 final class ExtePlayer3AndroidPolicy {
  static final String ID="exteplayer3_android";
  static final String ORIGINAL="gpu_native";
- static final String SMOOTH="420_450";
+ static final String SMOOTH="fast_450"; // one conversion pass, still 800×450
  private ExtePlayer3AndroidPolicy(){}
  static boolean isNativeRoute(String requested){
   return ID.equals(requested)||"jni_ffmpeg".equals(requested);
@@ -21,6 +21,7 @@ final class ExtePlayer3AndroidPolicy {
  }
  static String display(String chosen){
   return ORIGINAL.equals(chosen)?"Original source · up to 1920×1080":
-    SMOOTH.equals(chosen)?"800×450 · 4:2:0 output":chosen;
+    SMOOTH.equals(chosen)?"800×450 · Turbo direct RGBA (one scale pass)":
+    "420_450".equals(chosen)?"800×450 · 4:2:0 compatibility":chosen;
  }
 }
