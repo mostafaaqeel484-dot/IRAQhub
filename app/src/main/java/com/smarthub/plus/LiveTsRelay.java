@@ -98,7 +98,7 @@ final class LiveTsRelay implements AutoCloseable,Runnable {
    while(!closed&&SystemClock.elapsedRealtime()<deadline){
     File file=current;
     if(file!=null&&file.length()>=TS*384&&sync(file))break;
-    Thread.sleep(150);
+    Thread.sleep(60);
    }
    if(closed)return;
    if(current==null||current.length()<TS*384||!sync(current)){
@@ -315,9 +315,16 @@ final class LiveTsRelay implements AutoCloseable,Runnable {
   int fileIndex;
   // A reconnect after a stalled HEVC decoder should begin on the newest
   // active TS capture, not replay a potentially corrupt 48 MiB old segment.
-  synchronized(lock){fileIndex=Math.max(0,files.size()-1);}
+  long offset;
+  synchronized(lock){
+   fileIndex=Math.max(0,files.size()-1);
+   File newest=fileIndex<files.size()?files.get(fileIndex):null;
+   // Avoid replaying up to 48 MiB of old TS when a decoder reconnects.
+   // Use a bounded aligned pre-roll; next repeated PAT/PMT are preserved.
+   offset=TsLiveCursor.newestOffset(newest==null?0:newest.length());
+  }
   cursors.put(client,fileIndex);
-  long offset=0,lastData=SystemClock.elapsedRealtime();
+  long lastData=SystemClock.elapsedRealtime();
   long integritySampleAt=lastData,lastGaps=0,lastErrors=0;
   final byte[] buffer=new byte[TS*128];
   final TsSplice.Continuity continuity=new TsSplice.Continuity();
@@ -338,7 +345,7 @@ final class LiveTsRelay implements AutoCloseable,Runnable {
       fileIndex++;offset=0;cursors.put(client,fileIndex);continue;
      }
      if(SystemClock.elapsedRealtime()-lastData>14000)break;
-     sleep(65);continue;
+     sleep(25);continue;
     }
     if(!source.equals(opened)){
      if(input!=null)input.close();
@@ -346,7 +353,7 @@ final class LiveTsRelay implements AutoCloseable,Runnable {
      catch(FileNotFoundException missing){
       input=null;opened=null;
       if(next){fileIndex++;offset=0;cursors.put(client,fileIndex);continue;}
-      sleep(65);continue;
+      sleep(25);continue;
      }
     }
     long available=input.length()-offset;
@@ -387,7 +394,7 @@ final class LiveTsRelay implements AutoCloseable,Runnable {
      continue;
     }
     if(SystemClock.elapsedRealtime()-lastData>14000)break;
-    sleep(65);
+    sleep(25);
    }
    out.write("0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
    out.flush();
