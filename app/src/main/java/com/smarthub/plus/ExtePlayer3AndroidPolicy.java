@@ -22,6 +22,7 @@ final class ExtePlayer3AndroidPolicy {
  static String display(String chosen){
   return ORIGINAL.equals(chosen)?"Original source · up to 1920×1080":
     SMOOTH.equals(chosen)?"800×450 · Turbo direct RGBA (one scale pass)":
+    Native422OutputProfile.FAST_360.equals(chosen)?"640×360 · Turbo rescue":
     "420_450".equals(chosen)?"800×450 · 4:2:0 compatibility":chosen;
  }
 }
