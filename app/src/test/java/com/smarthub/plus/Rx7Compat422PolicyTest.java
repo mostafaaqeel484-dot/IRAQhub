@@ -9,7 +9,7 @@ public final class Rx7Compat422PolicyTest {
   assertFalse(Rx7Compat422Policy.direct(false,true,false));
   assertFalse(Rx7Compat422Policy.direct(true,false,false));
   assertFalse(Rx7Compat422Policy.direct(true,true,true));
-  assertEquals("420_450",Rx7Compat422Policy.DEFAULT_OUTPUT);
+  assertEquals("fast_450",Rx7Compat422Policy.DEFAULT_OUTPUT);
  }
  @Test public void noTsIsSeparateFromVideoDecoderFailure(){
   assertTrue(Rx7Compat422Policy.isCaptureMissing("CAPTURE_NO_MPEG_TS"));
