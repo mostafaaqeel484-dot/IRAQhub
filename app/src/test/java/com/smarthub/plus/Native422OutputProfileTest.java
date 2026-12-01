@@ -13,13 +13,17 @@ public final class Native422OutputProfileTest {
     assertEquals(format.startsWith("420"),t.convert420);
    }
   }
-  assertEquals(13,Native422OutputProfile.modes().length);
+  assertEquals(14,Native422OutputProfile.modes().length);
   Native422OutputProfile.Target compatibility=Native422OutputProfile.target(
     Rx7Compat422Policy.DEFAULT_OUTPUT);
   assertTrue(compatibility.valid());
   assertEquals(800,compatibility.width);
   assertEquals(450,compatibility.height);
-  assertTrue(compatibility.convert420);
+  assertFalse(compatibility.convert420); // Fast 450 uses one swscale pass
+  Native422OutputProfile.Target strict=Native422OutputProfile.target("420_450");
+  assertTrue(strict.convert420);
+  assertEquals(800,strict.width);
+  assertEquals(450,strict.height);
  }
  @Test public void gpuDoesNotForceCpuResize(){
   Native422OutputProfile.Target t=Native422OutputProfile.target("gpu_native");
