@@ -51,6 +51,7 @@ public final class Independent422Activity extends HubActivity {
  private Native422Decoder directDecoder;
  private boolean nativeFallbackUsed;
  private long nativeLastFrames,nativeLastProgressAt,nativeSampledAt;
+ private int nativePoorSamples,nativeScaleSteps;
  private LiveTsRelay relay;
  private Auto422RuntimeMonitor monitor;
  private long audioToken;
@@ -82,13 +83,35 @@ public final class Independent422Activity extends HubActivity {
     long frames=directDecoder.displayedFrames();
     long now=SystemClock.elapsedRealtime();
     if(frames>nativeLastFrames){
-     int fpsX100=Rx7Compat422Policy.fpsX100(nativeLastFrames,frames,
-       now-nativeSampledAt);
+     final long sampleMs=now-nativeSampledAt;
+     int fpsX100=Rx7Compat422Policy.fpsX100(nativeLastFrames,frames,sampleMs);
      nativeLastFrames=frames;nativeLastProgressAt=now;nativeSampledAt=now;
+     boolean tsFresh=relay==null||(relay.running()&&
+       prefs().getLong("software_ts_bitrate",0)>0&&
+       System.currentTimeMillis()-prefs().getLong("software_ts_bitrate_at",0)<12000);
+     nativePoorSamples=Turbo422HealthPolicy.poorSamples(
+       nativePoorSamples,fpsX100,sampleMs,tsFresh);
+     long displayedDrops=directDecoder.droppedFrames();
      prefs().edit().putLong("native422_rendered_frames",frames)
        .putInt("native422_fps_x100",fpsX100)
+       .putLong("native422_dropped_presentation",displayedDrops)
+       .putLong("native422_dropped_audio_blocks",directDecoder.droppedAudioBlocks())
+       .putInt("native422_poor_fps_samples",nativePoorSamples)
        .putString("decoder_422_verification","JNI_ANATIVEWINDOW_FRAMES_ADVANCING")
        .putLong("native422_frame_at",System.currentTimeMillis()).apply();
+     if(nativeScaleSteps<2&&nativePoorSamples>=3&&tsFresh){
+      String next=Turbo422HealthPolicy.nextProfile(selectedRenderMode,nativePoorSamples);
+      if(Turbo422HealthPolicy.change(selectedRenderMode,next)){
+       String before=selectedRenderMode;
+       selectedRenderMode=next;nativeScaleSteps++;nativePoorSamples=0;
+       prefs().edit().putString("independent_422_auto_action",
+         "EXTEPLAYER3_LOW_FPS_"+before+"_TO_"+next).apply();
+       display(tx("تسريع العرض تلقائياً: ","Auto faster output: ")+
+         ExtePlayer3AndroidPolicy.display(next));
+       updateRenderButton();
+       restartRenderer();return;
+      }
+     }
     }else if(!nativeFallbackUsed&&now-renderStartedAt>18000&&
        (frames==0||now-nativeLastProgressAt>12000)){
      nativeFallbackUsed=true;
@@ -396,7 +419,9 @@ public final class Independent422Activity extends HubActivity {
   boolean direct=ExtePlayer3AndroidPolicy.isNativeRoute(getIntent().getStringExtra("decoder_engine"))&&
     !nativeFallbackUsed;
   String label=direct?(Native422OutputProfile.GPU_FAST.equals(selectedRenderMode)?
-      "Original":Native422OutputProfile.target(selectedRenderMode).height+"p "+
+      "Original":selectedRenderMode.startsWith("fast_")?
+      "Turbo "+Native422OutputProfile.target(selectedRenderMode).height+"p":
+      Native422OutputProfile.target(selectedRenderMode).height+"p "+
         (Native422OutputProfile.target(selectedRenderMode).convert420?"420":"422")):
     Mpv422FluidPolicy.GPU_NATIVE.equals(renderMode)?"GPU":
       Mpv422FluidPolicy.targetHeight(renderMode)+"p "+
@@ -442,9 +467,15 @@ public final class Independent422Activity extends HubActivity {
   String[] options=new String[modes.length];
   for(int i=0;i<modes.length;i++){
    String mode=modes[i];
-   if(direct&&Native422OutputProfile.COMPAT_450.equals(mode))
-    options[i]=tx("توافق 4:2:2: تحويل إلى 4:2:0 · 800×450 (مقترح)",
-      "4:2:2 compatibility: convert to 4:2:0 · 800×450 (recommended)");
+   if(direct&&Native422OutputProfile.FAST_450.equals(mode))
+    options[i]=tx("Turbo 800×450 · تحويل مباشر إلى RGBA بخطوة واحدة (موصى به)",
+      "Turbo 800×450 · direct one-pass RGBA (recommended)");
+   else if(direct&&Native422OutputProfile.FAST_360.equals(mode))
+    options[i]=tx("Turbo 640×360 · وضع طوارئ للحمل العالي",
+      "Turbo 640×360 · low-CPU emergency output");
+   else if(direct&&Native422OutputProfile.COMPAT_450.equals(mode))
+    options[i]=tx("800×450 · تحويل 4:2:0 ثم RGBA بخطوتين",
+      "800×450 · strict YUV420 then RGBA (two-pass)");
    else if((direct&&Native422OutputProfile.AUTO.equals(mode))||
            Mpv422FluidPolicy.AUTO.equals(mode))
     options[i]=tx("تلقائي · 720p","Auto · 720p");
@@ -594,6 +625,7 @@ public final class Independent422Activity extends HubActivity {
    noFrameSamples=0;
    renderStartedAt=SystemClock.elapsedRealtime();
   nativeLastFrames=0;nativeLastProgressAt=renderStartedAt;nativeSampledAt=renderStartedAt;
+  nativePoorSamples=0;
   prefs().edit().putString("decoder_422_verification","EXTEPLAYER3_PTS_ANDROID_SESSION_START")
     .putString("exteplayer3_android_port","UPSTREAM_PTS_CLOCK_AND_FFMPEG_SURFACE_NOT_COMPLETE_E2_PLAYER").apply();
   if(ExtePlayer3AndroidPolicy.isNativeRoute(getIntent().getStringExtra("decoder_engine"))&&
@@ -831,6 +863,8 @@ public final class Independent422Activity extends HubActivity {
     "\nDirect rendered frames: "+(directDecoder==null?"NOT_ACTIVE":directDecoder.displayedFrames())+
     "\nNative fallback used: "+nativeFallbackUsed+
     "\nNative output-dropped pictures: "+(directDecoder==null?"NOT_ACTIVE":directDecoder.droppedFrames())+
+    "\nAudio queue dropped blocks: "+(directDecoder==null?"NOT_ACTIVE":directDecoder.droppedAudioBlocks())+
+    "\nNative automatic scale steps: "+nativeScaleSteps+
     "\nExtePlayer3 source: UPSTREAM_PTS_CLOCK_PORT_ONLY / FFMPEG_ANDROID_OUTPUT"+
     "\nDirect FFmpeg rendered FPS: "+String.format(Locale.ROOT,"%.2f",
       prefs().getInt("native422_fps_x100",0)/100.0)+
