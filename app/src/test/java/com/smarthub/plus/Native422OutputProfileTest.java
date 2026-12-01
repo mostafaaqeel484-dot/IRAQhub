@@ -13,7 +13,11 @@ public final class Native422OutputProfileTest {
     assertEquals(format.startsWith("420"),t.convert420);
    }
   }
-  assertEquals(14,Native422OutputProfile.modes().length);
+  assertEquals(15,Native422OutputProfile.modes().length);
+  Native422OutputProfile.Target emergency=Native422OutputProfile.target("fast_360");
+  assertEquals(640,emergency.width);
+  assertEquals(360,emergency.height);
+  assertFalse(emergency.convert420);
   Native422OutputProfile.Target compatibility=Native422OutputProfile.target(
     Rx7Compat422Policy.DEFAULT_OUTPUT);
   assertTrue(compatibility.valid());
